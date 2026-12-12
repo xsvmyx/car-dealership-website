@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Meridian Motors
 
-## Getting Started
+A mobile-first dealership storefront: browse inspected inventory, compare
+specifications, and send an order request. Built with Next.js (App Router) and
+Supabase, with server-side validation shared through Zod schemas.
 
-First, run the development server:
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+No configuration is required for a local preview. Without Supabase credentials
+the app reads the bundled seed inventory and stores orders in memory (they reset
+when the server restarts).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Connect Supabase
 
-## Learn More
+1. Create a project at https://supabase.com.
+2. Open the SQL editor and run [`supabase/schema.sql`](supabase/schema.sql). This
+   creates the `cars` and `orders` tables, indexes, RLS policies, and seed rows.
+3. Copy `.env.example` to `.env.local` and fill in:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=<anon-public-key>
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. Restart `npm run dev`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The anon key is only used server-side. Row Level Security allows the public to
+read `cars` and insert `orders`; authenticated staff can later read/update orders
+from a worker dashboard.
 
-## Deploy on Vercel
+## Project structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+src/
+  app/                     routes (home, /cars/[id], not-found)
+  components/
+    cars/                  car card + client-side inventory browser
+    layout/                header + footer
+    orders/                order request form
+    ui/                    button, badge, form field primitives
+  features/
+    cars/                  car schema, seed data, repository, service
+    orders/                order schema, repository, server action
+  lib/
+    supabase/server.ts     server-side Supabase client (optional)
+    utils.ts               formatting + class helpers
+supabase/schema.sql        database schema, RLS, seed data
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Data flow
+
+- `features/*/schema.ts` defines the fixed structures with Zod.
+- `features/*/repository.ts` is the data layer. It switches between Supabase and
+  the in-memory seed implementation automatically based on environment variables.
+- `features/orders/actions.ts` is a Server Action that re-validates every
+  submission server-side (never trusting the client) before writing an order.
+- `features/cars/service.ts` exposes read helpers to Server Components.
+
+## Scripts
+
+```bash
+npm run dev      # development server
+npm run build    # production build + type check
+npm run lint     # eslint
+```
